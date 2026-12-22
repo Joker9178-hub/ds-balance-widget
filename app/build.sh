@@ -3,6 +3,7 @@ set -e
 ROOT=$(cd "$(dirname "$0")" && pwd)
 BT=/usr/lib/android-sdk/build-tools/29.0.3
 AJ=/usr/lib/android-sdk/platforms/android-23/android.jar
+LIBS=$ROOT/libs
 OUT=$ROOT/build
 rm -rf "$OUT"
 mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
@@ -13,11 +14,15 @@ mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
 
 find "$ROOT/src" "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
 javac -source 8 -target 8 -XDstringConcat=inline -bootclasspath "$AJ" \
+  -classpath "$LIBS/liquidglass.jar:$LIBS/kotlin-stdlib.jar:$LIBS/annotation.jar" \
   -d "$OUT/classes" @"$OUT/sources.txt"
 java -cp "$ROOT/r8.jar" com.android.tools.r8.D8 --release --min-api 26 \
-  --lib "$AJ" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
+  --lib "$AJ" --output "$OUT/dex" \
+  $(find "$OUT/classes" -name '*.class') \
+  "$LIBS/liquidglass.jar" "$LIBS/kotlin-stdlib.jar" "$LIBS/annotation.jar"
 
-(cd "$OUT" && cp dex/classes.dex classes.dex && zip -q -j base.apk classes.dex)
+(cd "$OUT" && cp dex/classes.dex classes.dex && zip -q -j base.apk classes.dex \
+  && cp -r "$LIBS/jni" lib && zip -q -r base.apk lib)
 /usr/bin/zipalign -f 4 "$OUT/base.apk" "$OUT/aligned.apk"
 
 if [ ! -f "$ROOT/dsbalance.keystore" ]; then

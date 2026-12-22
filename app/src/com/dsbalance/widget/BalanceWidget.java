@@ -193,6 +193,7 @@ public class BalanceWidget extends AppWidgetProvider {
 
     private RemoteViews build(Context context) {
         SharedPreferences p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        Ui.Palette c = Ui.palette(context);
         String key = p.getString("key", "");
         String total = p.getString("total", "--");
         String currency = p.getString("currency", "CNY");
@@ -203,6 +204,20 @@ public class BalanceWidget extends AppWidgetProvider {
         String sym = symbol(currency);
 
         RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_balance);
+        int bg = context.getResources().getIdentifier(
+                "widget_bg_" + (Ui.STYLE_HYPER.equals(c.style) ? "hyper" : "liquid")
+                        + "_" + (c.dark ? "dark" : "light"),
+                "drawable", context.getPackageName());
+        if (bg != 0) v.setInt(R.id.root, "setBackgroundResource", bg);
+        int refreshBg = context.getResources().getIdentifier(
+                c.dark ? "widget_refresh_dark" : "widget_refresh_light",
+                "drawable", context.getPackageName());
+        if (refreshBg != 0) v.setInt(R.id.refresh, "setBackgroundResource", refreshBg);
+        v.setTextColor(R.id.label, c.muted);
+        v.setTextColor(R.id.total, c.text);
+        v.setTextColor(R.id.detail, c.muted);
+        v.setTextColor(R.id.refresh, c.accent);
+        v.setTextColor(R.id.status, c.muted);
         if (key.isEmpty()) {
             v.setTextViewText(R.id.total, "--");
             v.setTextViewText(R.id.detail, "点此填写 API Key");
@@ -211,7 +226,7 @@ public class BalanceWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.total, "--");
             v.setTextViewText(R.id.detail, error.isEmpty() ? "点 ↻ 刷新" : "点 ↻ 重试");
             v.setTextViewText(R.id.status, error);
-            v.setTextColor(R.id.status, context.getColor(R.color.red));
+            v.setTextColor(R.id.status, c.danger);
         } else {
             v.setTextViewText(R.id.total, sym + total);
             v.setTextViewText(R.id.detail,
@@ -221,7 +236,7 @@ public class BalanceWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.status,
                     error.isEmpty() ? time + " 更新" : error + " · " + time);
             v.setTextColor(R.id.status,
-                    context.getColor(error.isEmpty() ? R.color.muted : R.color.red));
+                    error.isEmpty() ? c.muted : c.danger);
         }
 
         Intent open = new Intent(context, MainActivity.class);
