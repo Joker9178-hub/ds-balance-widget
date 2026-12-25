@@ -1,6 +1,6 @@
-# DS 余额
+# API 余额
 
-DeepSeek API 余额 2×2 安卓桌面小组件。
+DeepSeek / Kimi API 余额 2×2 安卓桌面小组件。
 
 > **液态玻璃效果说明**
 > 本项目的液态玻璃界面是基于开源 Liquid Glass（QWEA0/Liquid-Glass-Android，MIT）和公开玻璃视觉风格做的仿制实现，**不是官方方案，也不是百分百还原**。实际效果会因机型、Android 版本、系统设置和背景内容而不同；它不是 Apple、小米、澎湃 OS、DeepSeek 或任何其他产品的官方实现。
@@ -8,13 +8,14 @@ DeepSeek API 余额 2×2 安卓桌面小组件。
 ## 下载
 
 - [最新版 APK](https://github.com/Joker9178-hub/ds-balance-widget/releases/latest)
-- [v1.5 Release](https://github.com/Joker9178-hub/ds-balance-widget/releases/tag/v1.5)
-- SHA-256：`9f4a98de9242ec0eee8b75a380920388fa1e9d46a95b427fa32c577b75662e28`
+- [v1.6 Release](https://github.com/Joker9178-hub/ds-balance-widget/releases/tag/v1.6)
+- SHA-256：`86fa7dc92d8e3fbdb22ca08eb8e2574ac41a6f1c566fdd29b854dbb5ee6d4265`
 - 支持 Android 8.0+；不需要 root，也不需要解锁 BL。
 
 ## 功能
 
-- 2×2 桌面小组件，显示总余额、充值余额、赠送余额和更新时间
+- App 与 2×2 桌面小组件同时显示 DeepSeek 和 Kimi 余额
+- 两个平台分别保存 API Key，独立查询，单个平台失败不影响另一个
 - 亮屏时约每 3 分钟自动刷新一次；右上角 `↻` 可手动刷新
 - 打开 App 自动读取剪贴板里的 API Key，也可点圆形按钮一键粘贴或清空
 - **液态玻璃**：接入 Liquid Glass View，真实折射、模糊、边缘高光和色散
@@ -24,18 +25,21 @@ DeepSeek API 余额 2×2 安卓桌面小组件。
 - 打赏完全自愿，App 内提供微信 / 支付宝收款码
 - Key 只保存在本机应用私有目录，已关闭系统备份
 - 无广告
-- 只请求 `https://api.deepseek.com/user/balance`，不调用模型，不消耗 token
+- 只请求 DeepSeek / Kimi 官方余额接口，不调用模型，不消耗 token
 
 说明：桌面小组件受 Android `RemoteViews` 限制，不能嵌入 `LiquidGlassView` 自定义 View，因此小组件仍使用自绘的玻璃背景；App 内界面使用 Liquid Glass。
 
 ## 安装与使用
 
 1. 下载 APK，允许安装未知来源应用。
-2. 到 DeepSeek 开放平台创建一个 API Key。
-3. 打开 **DS 余额**，会自动读取剪贴板中的 `sk-` Key；也可以点输入框右侧的粘贴按钮。
-4. 保存并刷新后，长按桌面空白 → 添加小部件 → 找到 **DS 余额** → 拖出 2×2。
-5. 点小组件右上角 `↻` 可随时手动刷新。
-6. 在 **设置 → 白天/黑夜模式** 可切换外观；在 **设置 → 玻璃风格** 选择液态玻璃或原生主题。
+2. 分别到 DeepSeek、Kimi 开放平台创建 API Key。
+3. 打开 **API 余额**，在主页切换 DeepSeek / Kimi，分别粘贴并保存对应 Key。
+4. 主页会显示两个平台的余额；Kimi 显示官方接口返回的 `available_balance`。
+5. 保存后，长按桌面空白 → 添加小部件 → 找到 **API 余额** → 拖出 2×2。
+6. 点小组件右上角 `↻` 可同时手动刷新两个平台。
+7. 在 **设置 → 白天/黑夜模式** 可切换外观；在 **设置 → 玻璃风格** 选择液态玻璃或原生主题。
+
+Kimi 余额接口文档：https://platform.kimi.com/docs/api/balance
 
 ## 自动刷新说明
 
@@ -53,6 +57,7 @@ DeepSeek API 余额 2×2 安卓桌面小组件。
 
 ## 更新日志
 
+- **v1.6**：新增 Kimi 余额；App 与小组件同时显示 DeepSeek / Kimi；两个平台独立保存 Key、并行查询；保留原 DeepSeek 数据
 - **v1.5**：重做界面；接入 Liquid Glass View；新增原生主题、白天/黑夜模式、底部导航和二级设置菜单；更换 App 图标；液态玻璃效果声明为仿制
 - **v1.2**：新增打赏支持页面；优化设置页说明
 - **v1.1**：支持剪贴板自动填入/粘贴；自动刷新改为亮屏约 3 分钟
@@ -71,4 +76,4 @@ DeepSeek API 余额 2×2 安卓桌面小组件。
 
 ## 免责声明
 
-本项目是个人兴趣作品，与 DeepSeek 官方无关。API Key 仅用于向 DeepSeek 官方余额接口查询余额，请勿泄露给他人。使用本软件产生的任何问题由使用者自行承担。液态玻璃和原生主题均为自绘/开源组件的仿制效果，不是任何厂商的官方实现，也不保证与参考图完全一致。
+本项目是个人兴趣作品，与 DeepSeek、Kimi 官方无关。API Key 仅用于向对应平台的官方余额接口查询余额，请勿泄露给他人。使用本软件产生的任何问题由使用者自行承担。液态玻璃和原生主题均为自绘/开源组件的仿制效果，不是任何厂商的官方实现，也不保证与参考图完全一致。

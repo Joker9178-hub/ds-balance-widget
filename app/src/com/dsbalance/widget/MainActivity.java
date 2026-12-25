@@ -30,7 +30,10 @@ import android.widget.Toast;
 import com.example.liquidglass.GlassMaterial;
 import com.example.liquidglass.LiquidGlassView;
 
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements BalanceWidget.BalanceListener {
+    private static final String DEEPSEEK = "deepseek";
+    private static final String KIMI = "kimi";
+
     private static final int TAB_HOME = 0;
     private static final int TAB_DONATE = 1;
     private static final int TAB_SETTINGS = 2;
@@ -55,18 +58,30 @@ public class MainActivity extends Activity {
     private NavItem[] navItems;
     private int tab = TAB_HOME;
     private String settingsPage = PAGE_LIST;
+    private String provider = DEEPSEEK;
+    private String draftDeepseekKey = "";
+    private String draftKimiKey = "";
     private String draftKey = "";
     private EditText keyInput;
+    private TextView deepseekBalance;
+    private TextView kimiBalance;
     private boolean autoPasteTried;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(BalanceWidget.PREFS, MODE_PRIVATE);
-        draftKey = prefs.getString("key", "");
+        provider = prefs.getString("provider", DEEPSEEK);
+        draftDeepseekKey = prefs.getString("key", "");
+        draftKimiKey = prefs.getString("kimi_key", "");
+        draftKey = currentDraftKey();
         if (savedInstanceState != null) {
             tab = savedInstanceState.getInt("tab", TAB_HOME);
             settingsPage = savedInstanceState.getString("settingsPage", PAGE_LIST);
+            provider = savedInstanceState.getString("provider", provider);
+            draftDeepseekKey = savedInstanceState.getString("draftDeepseekKey",
+                    draftDeepseekKey);
+            draftKimiKey = savedInstanceState.getString("draftKimiKey", draftKimiKey);
             draftKey = savedInstanceState.getString("draftKey", draftKey);
         }
         buildRoot();
@@ -77,7 +92,33 @@ public class MainActivity extends Activity {
         super.onSaveInstanceState(outState);
         outState.putInt("tab", tab);
         outState.putString("settingsPage", settingsPage);
+        outState.putString("provider", provider);
+        outState.putString("draftDeepseekKey", draftDeepseekKey);
+        outState.putString("draftKimiKey", draftKimiKey);
         outState.putString("draftKey", draftKey);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        BalanceWidget.setBalanceListener(this);
+        refreshSummary();
+    }
+
+    @Override
+    protected void onPause() {
+        BalanceWidget.setBalanceListener(null);
+        super.onPause();
+    }
+
+    @Override
+    public void onBalancesUpdated() {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                refreshSummary();
+            }
+        });
     }
 
     @Override
@@ -276,6 +317,8 @@ public class MainActivity extends Activity {
 
     private void showPage() {
         keyInput = null;
+        deepseekBalance = null;
+        kimiBalance = null;
         pageHost.removeAllViews();
         View page;
         if (tab == TAB_HOME) {
@@ -383,13 +426,15 @@ public class MainActivity extends Activity {
                 ScrollView.LayoutParams.MATCH_PARENT,
                 ScrollView.LayoutParams.WRAP_CONTENT));
 
-        addHeader(column, "DeepSeek 余额", "API 余额桌面小组件");
+        addHeader(column, "API 余额", "DeepSeek / Kimi 余额桌面小组件");
+        addBalanceSummary(column);
+        addProviderSelector(column);
 
-        TextView label = Ui.text(this, "API Key", 12, p.muted, 1);
+        TextView label = Ui.text(this, providerName() + " API Key", 12, p.muted, 1);
         LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
-        labelLp.topMargin = dp(26);
+        labelLp.topMargin = dp(18);
         labelLp.bottomMargin = dp(8);
         column.addView(label, labelLp);
 
@@ -422,7 +467,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void afterTextChanged(Editable s) {
-                draftKey = s.toString();
+                setDraftKey(s.toString());
             }
         });
         inputRow.addView(keyInput, new LinearLayout.LayoutParams(0,
@@ -475,9 +520,10 @@ public class MainActivity extends Activity {
         column.addView(save, saveLp);
 
         TextView note = Ui.text(this,
-                "保存后，长按桌面空白 → 添加小部件 → DS 余额，拖出 2×2。\n"
+                "在上方切换平台，分别保存两个 Key；主页和组件同时显示余额。\n"
+                        + "保存后，长按桌面空白 → 添加小部件 → API 余额，拖出 2×2。\n"
                         + "小组件亮屏约 3 分钟刷新一次，点右上角 ↻ 手动刷新。\n"
-                        + "Key 只保存在本机，只用于查询 DeepSeek 余额。",
+                        + "Key 只保存在本机，只用于查询对应平台余额。",
                 11, p.muted, 0);
         note.setLineSpacing(dp(3), 1f);
         note.setPadding(dp(16), dp(14), dp(16), dp(14));
@@ -494,6 +540,132 @@ public class MainActivity extends Activity {
             }
         }, 250);
         return scroll;
+    }
+
+    private String currentDraftKey() {
+        return KIMI.equals(provider) ? draftKimiKey : draftDeepseekKey;
+    }
+
+    private void setDraftKey(String value) {
+        draftKey = value;
+        if (KIMI.equals(provider)) draftKimiKey = value;
+        else draftDeepseekKey = value;
+    }
+
+    private String providerName() {
+        return KIMI.equals(provider) ? "Kimi" : "DeepSeek";
+    }
+
+    private void selectProvider(String value) {
+        if (value.equals(provider)) return;
+        setDraftKey(draftKey);
+        provider = value;
+        draftKey = currentDraftKey();
+        prefs.edit().putString("provider", provider).apply();
+        hideKeyboard();
+        showPage();
+    }
+
+    private void addBalanceSummary(LinearLayout column) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(16), dp(12), dp(16), dp(12));
+
+        LinearLayout ds = new LinearLayout(this);
+        ds.setOrientation(LinearLayout.VERTICAL);
+        ds.setGravity(Gravity.CENTER);
+        ds.addView(Ui.text(this, "DeepSeek", 11, p.muted, 1));
+        deepseekBalance = Ui.text(this, "--", 20, p.text, 1);
+        deepseekBalance.setSingleLine(true);
+        deepseekBalance.setPadding(0, dp(5), 0, 0);
+        ds.addView(deepseekBalance);
+        row.addView(ds, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        LinearLayout kimi = new LinearLayout(this);
+        kimi.setOrientation(LinearLayout.VERTICAL);
+        kimi.setGravity(Gravity.CENTER);
+        kimi.addView(Ui.text(this, "Kimi", 11, p.muted, 1));
+        kimiBalance = Ui.text(this, "--", 20, p.text, 1);
+        kimiBalance.setSingleLine(true);
+        kimiBalance.setPadding(0, dp(5), 0, 0);
+        kimi.addView(kimiBalance);
+        row.addView(kimi, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(18);
+        column.addView(glassPanel(row, 22), lp);
+        refreshSummary();
+    }
+
+    private void addProviderSelector(LinearLayout column) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(4), dp(4), dp(4), dp(4));
+        row.addView(providerChip("DeepSeek", DEEPSEEK), new LinearLayout.LayoutParams(
+                0, dp(38), 1f));
+        row.addView(providerChip("Kimi", KIMI), new LinearLayout.LayoutParams(
+                0, dp(38), 1f));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(10);
+        column.addView(glassPanel(row, 22), lp);
+    }
+
+    private TextView providerChip(String text, final String value) {
+        boolean selected = value.equals(provider);
+        TextView chip = Ui.text(this, text, 13, selected ? p.accent : p.muted, 1);
+        chip.setGravity(Gravity.CENTER);
+        chip.setClickable(true);
+        chip.setFocusable(true);
+        GradientDrawable fill = Ui.rounded(this,
+                selected ? p.selectFill : Color.TRANSPARENT, 18,
+                selected ? p.selectStroke : 0, selected ? 1 : 0);
+        chip.setBackground(Ui.ripple(this, fill, p.ripple, 18));
+        chip.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                selectProvider(value);
+            }
+        });
+        return chip;
+    }
+
+    private void refreshSummary() {
+        if (prefs == null) return;
+        updateSummaryText(deepseekBalance, false);
+        updateSummaryText(kimiBalance, true);
+    }
+
+    private void updateSummaryText(TextView view, boolean kimi) {
+        if (view == null) return;
+        String key = prefs.getString(kimi ? "kimi_key" : "key", "");
+        String error = prefs.getString(kimi ? "kimi_error" : "error", "");
+        long updated = prefs.getLong(kimi ? "kimi_updatedAt" : "updatedAt", 0);
+        if (key.isEmpty()) {
+            view.setText("未设置");
+            view.setTextColor(p.muted);
+        } else if (updated != 0) {
+            String total = prefs.getString(kimi ? "kimi_total" : "total", "--");
+            String currency = kimi ? "CNY" : prefs.getString("currency", "CNY");
+            view.setText(symbol(currency) + total);
+            view.setTextColor(error.isEmpty() ? p.text : p.danger);
+        } else {
+            view.setText(error.isEmpty() ? "待刷新" : error);
+            view.setTextColor(error.isEmpty() ? p.muted : p.danger);
+        }
+    }
+
+    private String symbol(String currency) {
+        if ("CNY".equals(currency)) return "¥";
+        if ("USD".equals(currency)) return "$";
+        return currency + " ";
     }
 
     private View buildDonate() {
@@ -574,7 +746,7 @@ public class MainActivity extends Activity {
                     }
                 });
 
-        TextView footer = Ui.text(this, "DS 余额 v1.5\nAPI Key 只保存在本机",
+        TextView footer = Ui.text(this, "API 余额 v1.6\nAPI Key 只保存在本机",
                 11, p.hint, 0);
         footer.setGravity(Gravity.CENTER);
         footer.setLineSpacing(dp(3), 1f);
@@ -769,28 +941,42 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "请输入 API Key", Toast.LENGTH_SHORT).show();
             return;
         }
-        String oldKey = prefs.getString("key", "");
+        boolean kimi = KIMI.equals(provider);
+        String oldKey = prefs.getString(kimi ? "kimi_key" : "key", "");
         SharedPreferences.Editor editor = prefs.edit();
-        editor.putString("key", newKey);
+        editor.putString(kimi ? "kimi_key" : "key", newKey);
         if (!newKey.equals(oldKey)) {
-            editor.remove("total").remove("currency").remove("granted")
-                    .remove("toppedUp").remove("updatedAt").remove("error");
+            clearBalance(editor, kimi);
         }
         editor.apply();
-        draftKey = newKey;
+        setDraftKey(newKey);
         BalanceWidget.requestRefresh(this);
         hideKeyboard();
-        Toast.makeText(this, "已保存，正在刷新", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "已保存 " + providerName() + "，正在刷新",
+                Toast.LENGTH_SHORT).show();
     }
 
     private void clearKey() {
-        prefs.edit().remove("key").remove("total").remove("currency")
-                .remove("granted").remove("toppedUp").remove("updatedAt")
-                .remove("error").apply();
-        draftKey = "";
+        boolean kimi = KIMI.equals(provider);
+        SharedPreferences.Editor editor = prefs.edit();
+        editor.remove(kimi ? "kimi_key" : "key");
+        clearBalance(editor, kimi);
+        editor.apply();
+        setDraftKey("");
         if (keyInput != null) keyInput.setText("");
         BalanceWidget.requestRefresh(this);
-        Toast.makeText(this, "已清空 API Key", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "已清空 " + providerName() + " API Key",
+                Toast.LENGTH_SHORT).show();
+    }
+
+    private void clearBalance(SharedPreferences.Editor editor, boolean kimi) {
+        if (kimi) {
+            editor.remove("kimi_total").remove("kimi_voucher").remove("kimi_cash")
+                    .remove("kimi_updatedAt").remove("kimi_error");
+        } else {
+            editor.remove("total").remove("currency").remove("granted")
+                    .remove("toppedUp").remove("updatedAt").remove("error");
+        }
     }
 
     private void pasteClipboard() {
@@ -803,7 +989,7 @@ public class MainActivity extends Activity {
             keyInput.setText(clip);
             keyInput.setSelection(clip.length());
         }
-        draftKey = clip;
+        setDraftKey(clip);
         Toast.makeText(this, "已粘贴", Toast.LENGTH_SHORT).show();
     }
 
@@ -816,7 +1002,7 @@ public class MainActivity extends Activity {
         if (clip.startsWith("sk-")) {
             keyInput.setText(clip);
             keyInput.setSelection(clip.length());
-            draftKey = clip;
+            setDraftKey(clip);
             Toast.makeText(this, "已填入剪贴板内容", Toast.LENGTH_SHORT).show();
         }
     }

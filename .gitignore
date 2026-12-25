@@ -2,3 +2,4 @@ build/
 app/r8.jar
 *.keystore
 *.apk
+*.idsig
